@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 
 import { useToast } from '@/components/feedback/AppToast';
+import { SpringPressable } from '@/components/motion/SpringPressable';
 import { LAYOUT_SPRING } from '@/components/motion/springs';
 import { AppText } from '@/components/ui';
 import { colors, spacing } from '@/design-system';
@@ -90,50 +92,65 @@ export function UpcomingPlansSection({
       )
       .sort(
         (a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime(),
-      )
-      .slice(0, 5);
+      );
   }, [plansQuery.data?.data, cutoffMs]);
 
-  if (activePlans.length === 0) return null;
+  const nearestPlan = activePlans[0];
+  if (!nearestPlan) return null;
+
+  const totalActiveCount = activePlans.length;
+  const linkedItem = itemMap.get(nearestPlan.item_id) ?? buildFallbackItem(nearestPlan);
 
   return (
     <View style={styles.section}>
-      <AppText style={styles.sectionTitle}>{t('plans.upcomingPlans')}</AppText>
+      <View style={styles.headerRow}>
+        <AppText style={styles.sectionTitle}>{t('plans.upcomingPlans')}</AppText>
+        {totalActiveCount > 1 ? (
+          <SpringPressable
+            accessibilityRole="button"
+            accessibilityLabel={t('home.seeAll')}
+            pressScale={0.94}
+            haptic="selection"
+            onPress={() => router.push('/(tabs)/lists?section=plans')}
+            style={styles.seeAllAction}
+          >
+            <AppText style={styles.seeAllText}>
+              {`${t('home.seeAll')} (${totalActiveCount})`}
+            </AppText>
+            <Ionicons name="chevron-forward" size={13} color={colors.secondaryText} />
+          </SpringPressable>
+        ) : null}
+      </View>
       <View style={styles.stack}>
-        {activePlans.map((plan) => {
-          const linkedItem = itemMap.get(plan.item_id) ?? buildFallbackItem(plan);
-          return (
-            <Animated.View
-              key={plan.id}
-              entering={reducedMotion ? undefined : FadeInDown.duration(180)}
-              layout={reducedMotion ? undefined : LAYOUT_SPRING}
-            >
-              <PlanCard
-                plan={plan}
-                item={linkedItem}
-                variant="home"
-                isActionPending={planAction.isPending}
-                onPress={() => router.push(`/item/${plan.item_id}`)}
-                onEdit={() => setEditingTarget({ plan, item: linkedItem })}
-                onAction={(action) => {
-                  planAction.mutate(
-                    { planId: plan.id, action },
-                    {
-                      onSuccess: () =>
-                        showToast({
-                          type: action === 'cancel' ? 'info' : 'success',
-                          title:
-                            action === 'cancel'
-                              ? t('plans.cancelledToast')
-                              : t('plans.planUpdated'),
-                        }),
-                    },
-                  );
-                }}
-              />
-            </Animated.View>
-          );
-        })}
+        <Animated.View
+          key={nearestPlan.id}
+          entering={reducedMotion ? undefined : FadeInDown.duration(180)}
+          layout={reducedMotion ? undefined : LAYOUT_SPRING}
+        >
+          <PlanCard
+            plan={nearestPlan}
+            item={linkedItem}
+            variant="home"
+            isActionPending={planAction.isPending}
+            onPress={() => router.push(`/item/${nearestPlan.item_id}`)}
+            onEdit={() => setEditingTarget({ plan: nearestPlan, item: linkedItem })}
+            onAction={(action) => {
+              planAction.mutate(
+                { planId: nearestPlan.id, action },
+                {
+                  onSuccess: () =>
+                    showToast({
+                      type: action === 'cancel' ? 'info' : 'success',
+                      title:
+                        action === 'cancel'
+                          ? t('plans.cancelledToast')
+                          : t('plans.planUpdated'),
+                    }),
+                },
+              );
+            }}
+          />
+        </Animated.View>
       </View>
 
       {editingTarget ? (
@@ -153,12 +170,30 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
     gap: spacing.sm + 2,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   sectionTitle: {
     fontSize: 19,
     lineHeight: 24,
     fontWeight: '700',
     letterSpacing: -0.35,
     color: colors.primaryText,
+  },
+  seeAllAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 4,
+    paddingLeft: 8,
+  },
+  seeAllText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.secondaryText,
   },
   stack: {
     gap: spacing.sm + 2,

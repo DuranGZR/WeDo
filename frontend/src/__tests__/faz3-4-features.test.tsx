@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as Calendar from 'expo-calendar';
+import { router } from 'expo-router';
 import { Alert, Linking } from 'react-native';
 
 import { buildQrSvgPath } from '@/components/invite/InviteQrSheet';
@@ -176,6 +177,7 @@ describe('Phase 3 & 4 UX utilities and components', () => {
     expect(ui.getByText('Yaklaşan planlar')).toBeTruthy();
     expect(ui.getByText('Moda Sahil Kahve')).toBeTruthy();
     expect(ui.getByText('Planlandı')).toBeTruthy();
+    expect(ui.queryByText(/1 saat önce|Bildirim ·/)).toBeNull();
     expect(ui.queryByText('Onay bekliyor')).toBeNull();
     expect(ui.queryByText('Onayla')).toBeNull();
     expect(ui.queryByText('Reddet')).toBeNull();
@@ -352,5 +354,81 @@ describe('Phase 3 & 4 UX utilities and components', () => {
       ]),
     );
     alertSpy.mockRestore();
+  });
+
+  it('shows only the nearest upcoming plan on Home and navigates Tümünü gör to Plans tab', () => {
+    const previousPlans = mockPlansList;
+    mockPlansList = [
+      {
+        id: 'plan-far',
+        space_id: 'space-1',
+        item_id: 'item-2',
+        scheduled_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        timezone: 'Europe/Istanbul',
+        note: null,
+        reminder_minutes_before: 60,
+        status: 'approved',
+        created_by: 'u2',
+        created_at: '2026-11-26T10:00:00Z',
+        updated_at: '2026-11-26T10:00:00Z',
+      },
+      {
+        id: 'plan-near',
+        space_id: 'space-1',
+        item_id: 'item-1',
+        scheduled_at: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(),
+        timezone: 'Europe/Istanbul',
+        note: null,
+        reminder_minutes_before: 15,
+        status: 'approved',
+        created_by: 'u2',
+        created_at: '2026-11-26T10:00:00Z',
+        updated_at: '2026-11-26T10:00:00Z',
+      },
+    ];
+    try {
+      const client = new QueryClient();
+      const ui = render(
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <UpcomingPlansSection
+              spaceId="space-1"
+              items={[
+                {
+                  id: 'item-1',
+                  space_id: 'space-1',
+                  list_id: 'list-1',
+                  title: 'Moda Sahil Kahve',
+                  created_by: 'u2',
+                  created_by_name: 'Can',
+                  status: 'planned',
+                  created_at: '2026-11-26T10:00:00Z',
+                } as never,
+                {
+                  id: 'item-2',
+                  space_id: 'space-1',
+                  list_id: 'list-1',
+                  title: 'Uzak Akşam Yemeği',
+                  created_by: 'u2',
+                  created_by_name: 'Can',
+                  status: 'planned',
+                  created_at: '2026-11-26T10:00:00Z',
+                } as never,
+              ]}
+            />
+          </ToastProvider>
+        </QueryClientProvider>,
+      );
+
+      expect(ui.getByText('Moda Sahil Kahve')).toBeTruthy();
+      expect(ui.queryByText('Uzak Akşam Yemeği')).toBeNull();
+      expect(ui.queryByText(/Bildirim|dk önce|dk kala/)).toBeNull();
+
+      const seeAll = ui.getByText('Tümünü gör (2)');
+      fireEvent.press(seeAll);
+      expect(router.push).toHaveBeenCalledWith('/(tabs)/lists?section=plans');
+    } finally {
+      mockPlansList = previousPlans;
+    }
   });
 });

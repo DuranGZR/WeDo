@@ -221,7 +221,8 @@ describe('Lists & ListDetail Liquid Glass screens', () => {
       expect(ui.getByText('Planlandı')).toBeTruthy();
       expect(ui.getByText('Tamamlandı')).toBeTruthy();
       expect(ui.getByText('İptal et')).toBeTruthy();
-      expect(ui.getByText('1 saat önce')).toBeTruthy();
+      expect(ui.getByText('Bildirim · 1 saat kala')).toBeTruthy();
+      expect(ui.queryByText('1 saat önce')).toBeNull();
     });
 
     fireEvent.press(ui.getByRole('button', { name: 'Düzenle · Kadıköy Kahve' }));

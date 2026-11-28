@@ -250,7 +250,7 @@ Authenticated endpoints use `Authorization: Bearer <access_token>` (`15`-minute 
 
 ## Quality Gates & Project Layout
 
-GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) and [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) verify formatting, linting, static types, localization parity, and all `276` automated tests (`173` backend + `103` frontend):
+GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) and [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) verify formatting, linting, static types, localization parity, and all `277` automated tests (`173` backend + `104` frontend):
 
 ```bash
 # Backend format, lint & test suite (173 pytest tests)
@@ -260,7 +260,7 @@ uv run ruff format --check app tests
 uv run ruff check .
 uv run pytest
 
-# Frontend format, typecheck, lint, localization parity (770 keys / 973 calls) & Jest suite (23 suites / 103 tests)
+# Frontend format, typecheck, lint, localization parity (773 keys / 975 calls) & Jest suite (23 suites / 104 tests)
 cd frontend
 pnpm install --frozen-lockfile
 pnpm exec prettier --check "jest.setup.ts" "src/**/*.{ts,tsx}" "src/i18n/resources/*.json"
@@ -302,10 +302,10 @@ WeDo/
 │   │   ├── database/             # SQLite client & owner-scoped offline sharing outbox
 │   │   ├── design-system/        # Warm Alabaster tokens, shadows, typography & UI primitives
 │   │   ├── features/             # Domain APIs, PlanSheet, PlanCard, UpcomingPlansSection, QR invite & ShareIntentNavigator
-│   │   ├── i18n/                 # Synchronized EN/TR catalogs (770 keys) & native calendar date formatters
+│   │   ├── i18n/                 # Synchronized EN/TR catalogs (773 keys) & native calendar date formatters
 │   │   ├── lib/                  # Calendar/Maps deep-linking helpers & Expo haptics wrappers
 │   │   ├── store/                # Zustand auth, selected-space & haptic preference state
-│   │   └── __tests__/            # 23 Jest test suites (103 tests)
+│   │   └── __tests__/            # 23 Jest test suites (104 tests)
 │   ├── app.config.ts             # Expo SDK 58 app & native plugin manifest
 │   └── package.json              # RN 0.88.1, React 19.3, TS 6.0 & scripts
 ├── docs/
