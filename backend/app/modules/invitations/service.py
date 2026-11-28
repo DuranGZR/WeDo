@@ -18,6 +18,7 @@ from app.modules.invitations.tokens import (
     hash_invitation_token,
 )
 from app.modules.notifications.service import (
+    actor_display_name,
     create_notification,
     dispatch_pending_pushes,
 )
@@ -164,12 +165,17 @@ def accept_invitation(session: Session, token: str, user_id: UUID) -> Invitation
         space_member_repository.create(
             session, SpaceMember(space_id=invitation.space_id, user_id=user_id)
         )
+    space = space_repository.get_by_id(session, invitation.space_id)
+    joiner_name = actor_display_name(session, user_id)
     create_notification(
         session,
         user_id=invitation.created_by,
         notification_type="invitation_accepted",
-        title=message("message.invitationAccepted"),
-        body=message("message.yourPartnerJoinedYourSharedSpace"),
+        title=message("notify.invitationAcceptedTitle", actor=joiner_name),
+        body=message(
+            "notify.invitationAcceptedBody",
+            space=space.name if space else "WeDo",
+        ),
         space_id=invitation.space_id,
         actor_id=user_id,
         data={"space_id": str(invitation.space_id)},
@@ -177,7 +183,6 @@ def accept_invitation(session: Session, token: str, user_id: UUID) -> Invitation
     invitation.use_count += 1
     session.commit()
     dispatch_pending_pushes(session)
-    space = space_repository.get_by_id(session, invitation.space_id)
     inviter = session.get(User, invitation.created_by)
     return InvitationPreview(
         id=invitation.id,

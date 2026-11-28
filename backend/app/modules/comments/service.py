@@ -11,8 +11,10 @@ from app.modules.comments.repository import comment_repository
 from app.modules.comments.schemas import CommentCreate, CommentResponse, CommentUpdate
 from app.modules.items.service import get_item
 from app.modules.notifications.service import (
+    actor_display_name,
     dispatch_pending_pushes,
     notify_space_members,
+    short_preview,
 )
 from app.modules.safety.policy import check_content
 
@@ -39,9 +41,18 @@ def create_comment(
         space_id=item.space_id,
         actor_id=user_id,
         notification_type="comment_created",
-        title=message("message.newComment"),
-        body=message("message.aNewCommentWasAddedToASavedItem"),
-        data={"item_id": str(item.id), "comment_id": str(comment.id)},
+        title=message(
+            "notify.commentCreatedTitle",
+            actor=actor_display_name(session, user_id),
+            title=item.title,
+        ),
+        body=message("notify.commentCreatedBody", preview=short_preview(comment.body)),
+        data={
+            "item_id": str(item.id),
+            "comment_id": str(comment.id),
+            "space_id": str(item.space_id),
+            "focus": "comments",
+        },
     )
     session.commit()
     dispatch_pending_pushes(session)

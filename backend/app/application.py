@@ -15,17 +15,19 @@ from app.core.rate_limit import register_rate_limit
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     from app.modules.auth.apple_jobs import revocation_loop
+    from app.modules.notifications.worker import notification_loop
 
-    task = None
+    tasks: list[asyncio.Task] = []
     if (
         settings.apple_private_key.get_secret_value()
         and settings.apple_token_encryption_key.get_secret_value()
     ):
-        task = asyncio.create_task(revocation_loop())
+        tasks.append(asyncio.create_task(revocation_loop()))
+    tasks.append(asyncio.create_task(notification_loop()))
     try:
         yield
     finally:
-        if task is not None:
+        for task in tasks:
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task

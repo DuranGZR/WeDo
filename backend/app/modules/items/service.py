@@ -15,6 +15,7 @@ from app.modules.items.schemas import ItemCreate, ItemMove, ItemResponse, ItemUp
 from app.modules.items.validators import url_hash
 from app.modules.lists.repository import list_repository
 from app.modules.notifications.service import (
+    actor_display_name,
     dispatch_pending_pushes,
     notify_space_members,
 )
@@ -98,14 +99,21 @@ def create_item(session: Session, user_id: UUID, data: ItemCreate) -> ItemRespon
         entity_id=item.id,
         payload={"item_id": str(item.id)},
     )
+    actor_name = actor_display_name(session, user_id)
     notify_space_members(
         session,
         space_id=item.space_id,
         actor_id=user_id,
         notification_type="item_created",
-        title=message("message.newItemSaved"),
-        body=message("message.aNewItemWasAddedToYourSharedSpace"),
-        data={"item_id": str(item.id), "space_id": str(item.space_id)},
+        title=message(
+            "notify.itemCreatedTitle", actor=actor_name, list=target_list.name
+        ),
+        body=message("notify.itemCreatedBody", title=item.title),
+        data={
+            "item_id": str(item.id),
+            "list_id": str(item.list_id),
+            "space_id": str(item.space_id),
+        },
     )
     session.commit()
     dispatch_pending_pushes(session)
@@ -167,7 +175,23 @@ def move_item(
         entity_id=item.id,
         payload={"item_id": str(item.id), "list_id": str(data.list_id)},
     )
+    notify_space_members(
+        session,
+        space_id=item.space_id,
+        actor_id=viewer_id,
+        notification_type="item_moved",
+        title=message(
+            "notify.itemMovedTitle", actor=actor_display_name(session, viewer_id)
+        ),
+        body=message("notify.itemMovedBody", title=item.title, list=target_list.name),
+        data={
+            "item_id": str(item.id),
+            "list_id": str(item.list_id),
+            "space_id": str(item.space_id),
+        },
+    )
     session.commit()
+    dispatch_pending_pushes(session)
     return response_for_item(session, item, viewer_id)
 
 
@@ -200,7 +224,23 @@ def complete_item(session: Session, item_id: UUID, viewer_id: UUID) -> ItemRespo
         entity_id=item.id,
         payload={"item_id": str(item.id)},
     )
+    notify_space_members(
+        session,
+        space_id=item.space_id,
+        actor_id=viewer_id,
+        notification_type="item_completed",
+        title=message(
+            "notify.itemCompletedTitle", actor=actor_display_name(session, viewer_id)
+        ),
+        body=message("notify.itemCompletedBody", title=item.title),
+        data={
+            "item_id": str(item.id),
+            "list_id": str(item.list_id),
+            "space_id": str(item.space_id),
+        },
+    )
     session.commit()
+    dispatch_pending_pushes(session)
     return response_for_item(session, item, viewer_id)
 
 

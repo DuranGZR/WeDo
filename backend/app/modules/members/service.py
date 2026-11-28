@@ -7,6 +7,11 @@ from sqlalchemy.orm import Session
 
 from app.core.localization import message
 from app.modules.notifications.models import Notification
+from app.modules.notifications.service import (
+    actor_display_name,
+    dispatch_pending_pushes,
+    notify_space_members,
+)
 from app.modules.safety.service import lock_users
 from app.modules.spaces.enums import SpaceRole
 from app.modules.spaces.models import Space, SpaceMember
@@ -68,4 +73,19 @@ def leave_space(
             Notification.space_id == space_id, Notification.user_id == user_id
         )
     )
+    if space.deleted_at is None:
+        notify_space_members(
+            session,
+            space_id=space_id,
+            actor_id=user_id,
+            notification_type="space_member_left",
+            title=message(
+                "notify.spaceMemberLeftTitle",
+                actor=actor_display_name(session, user_id),
+            ),
+            body=message("notify.spaceMemberLeftBody", space=space.name),
+            data={"space_id": str(space_id)},
+        )
     session.commit()
+    if space.deleted_at is None:
+        dispatch_pending_pushes(session)

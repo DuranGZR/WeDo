@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core.localization import current_language, message
@@ -16,6 +16,14 @@ from app.modules.notifications.schemas import (
 )
 from app.modules.spaces.models import SpaceMember
 from app.modules.users.models import User
+
+SOUND_CHIME = "wedo_chime.wav"
+SOUND_PLAN = "wedo_plan.wav"
+
+CHANNEL_ACTIVITY = "wedo-activity"
+CHANNEL_CHAT = "wedo-chat"
+CHANNEL_PLANS = "wedo-plans"
+CHANNEL_REMINDERS = "wedo-reminders"
 
 LEGACY_MESSAGES = {
     "comment_created": (
@@ -39,6 +47,63 @@ LEGACY_MESSAGES = {
     "plan_approved": ("message.planApprovedTitle", "message.partnerApprovedYourPlan"),
     "plan_rejected": ("message.planRejectedTitle", "message.partnerRejectedYourPlan"),
 }
+
+
+def actor_display_name(session: Session, actor_id: UUID | None) -> str:
+    if actor_id is None:
+        return "WeDo"
+    user = session.get(User, actor_id)
+    if user and user.is_active and user.display_name.strip():
+        return user.display_name.strip()
+    return "WeDo"
+
+
+def short_preview(text: str | None, limit: int = 96) -> str:
+    clean = " ".join((text or "").split())
+    if len(clean) <= limit:
+        return clean
+    return clean[: max(1, limit - 1)].rstrip() + "…"
+
+
+def _push_metadata(notification: Notification) -> dict:
+    ntype = notification.type
+    data = notification.data or {}
+    if ntype == "plan_reminder":
+        sound = SOUND_PLAN
+        channel_id = CHANNEL_REMINDERS
+        priority = "high"
+        interruption_level = "time-sensitive"
+    elif ntype in {"plan_scheduled", "plan_updated", "plan_proposed"}:
+        sound = SOUND_PLAN
+        channel_id = CHANNEL_PLANS
+        priority = "high"
+        interruption_level = "active"
+    elif ntype == "comment_created":
+        sound = SOUND_CHIME
+        channel_id = CHANNEL_CHAT
+        priority = "high"
+        interruption_level = "active"
+    else:
+        sound = SOUND_CHIME
+        channel_id = CHANNEL_ACTIVITY
+        priority = "default"
+        interruption_level = "active"
+
+    thread_id: str | None = None
+    if isinstance(data.get("item_id"), str):
+        thread_id = f"item:{data['item_id']}"
+    elif isinstance(data.get("list_id"), str):
+        thread_id = f"list:{data['list_id']}"
+    elif notification.space_id is not None:
+        thread_id = f"space:{notification.space_id}"
+
+    return {
+        "sound": sound,
+        "channel_id": channel_id,
+        "priority": priority,
+        "interruption_level": interruption_level,
+        "thread_id": thread_id,
+    }
 
 
 def notification_text(notification: Notification, field: str, language: str) -> str:
@@ -99,14 +164,15 @@ def notify_space_members(
     title: str,
     body: str,
     data: dict | None = None,
+    include_actor: bool = False,
 ) -> None:
-    member_ids = session.scalars(
-        select(SpaceMember.user_id).where(
-            SpaceMember.space_id == space_id,
-            SpaceMember.user_id != actor_id,
-            SpaceMember.removed_at.is_(None),
-        )
+    query = select(SpaceMember.user_id).where(
+        SpaceMember.space_id == space_id,
+        SpaceMember.removed_at.is_(None),
     )
+    if not include_actor:
+        query = query.where(SpaceMember.user_id != actor_id)
+    member_ids = session.scalars(query)
     for user_id in member_ids:
         user = session.get(User, user_id)
         if user is None or not user.notify_partner_activity:
@@ -148,24 +214,57 @@ def dispatch_pending_pushes(session: Session, limit: int = 100) -> int:
     tokens_by_user: dict[UUID, list[DevicePushToken]] = {}
     for token in tokens:
         tokens_by_user.setdefault(token.user_id, []).append(token)
+
+    unread_by_user = {
+        uid: notification_repository.unread_count(session, uid) for uid in user_ids
+    }
+
     messages = []
     delivered_ids = []
     for notification in pending:
         user = session.get(User, notification.user_id)
         if user is None or not user.push_notifications_enabled:
             continue
-        for token in tokens_by_user.get(notification.user_id, []):
-            messages.append(
-                {
-                    "to": token.push_token,
-                    "title": notification_text(notification, "title", token.language),
-                    "body": notification_text(notification, "body", token.language),
-                    "data": notification.data,
-                }
+        user_tokens = tokens_by_user.get(notification.user_id, [])
+        if not user_tokens:
+            continue
+
+        meta = _push_metadata(notification)
+        badge_count = unread_by_user.get(notification.user_id, 1)
+        push_data = {
+            **(notification.data or {}),
+            "type": notification.type,
+            "notification_id": str(notification.id),
+        }
+        if notification.space_id is not None and "space_id" not in push_data:
+            push_data["space_id"] = str(notification.space_id)
+
+        for token in user_tokens:
+            payload: dict = {
+                "to": token.push_token,
+                "title": notification_text(notification, "title", token.language),
+                "body": notification_text(notification, "body", token.language),
+                "sound": meta["sound"],
+                "channelId": meta["channel_id"],
+                "priority": meta["priority"],
+                "badge": badge_count,
+                "data": push_data,
+            }
+            if token.platform == "ios":
+                payload["interruptionLevel"] = meta["interruption_level"]
+                if meta["thread_id"]:
+                    payload["threadId"] = meta["thread_id"]
+            messages.append(payload)
+        delivered_ids.append(notification.id)
+
+    invalid_tokens: list[str] = []
+    if send_expo_push(messages, invalid_tokens=invalid_tokens):
+        if invalid_tokens:
+            session.execute(
+                update(DevicePushToken)
+                .where(DevicePushToken.push_token.in_(invalid_tokens))
+                .values(is_active=False)
             )
-        if tokens_by_user.get(notification.user_id):
-            delivered_ids.append(notification.id)
-    if send_expo_push(messages):
         notification_repository.mark_push_sent(session, delivered_ids)
         session.commit()
         return len(delivered_ids)
