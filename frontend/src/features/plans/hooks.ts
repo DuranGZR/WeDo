@@ -62,15 +62,10 @@ export function useUpdatePlan(spaceId: string) {
 export function usePlanAction(spaceId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      planId,
-      action,
-    }: {
-      planId: string;
-      action: 'approve' | 'reject' | 'cancel' | 'complete';
-    }) => collaborationApi.planAction(planId, action),
+    mutationFn: ({ planId, action }: { planId: string; action: 'cancel' | 'complete' }) =>
+      collaborationApi.planAction(planId, action),
     onSuccess: (updated, input) => {
-      if (input.action === 'reject' || input.action === 'cancel') {
+      if (input.action === 'cancel') {
         haptic.warning();
       } else {
         haptic.success();

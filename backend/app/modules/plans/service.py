@@ -291,6 +291,11 @@ def update_plan(
 def change_status(
     session: Session, plan_id: UUID, user_id: UUID, target: PlanStatus
 ) -> PlanResponse:
+    if target not in {PlanStatus.CANCELLED, PlanStatus.COMPLETED}:
+        raise HTTPException(
+            status_code=400,
+            detail=message("message.completedOrCancelledPlansCanTBeUpdated"),
+        )
     plan = get_plan(session, plan_id)
     if plan.status in {PlanStatus.COMPLETED, PlanStatus.CANCELLED, PlanStatus.REJECTED}:
         raise HTTPException(
@@ -300,46 +305,7 @@ def change_status(
     now = datetime.now(UTC)
     plan.status = target
     item = get_item(session, plan.item_id)
-    if target == PlanStatus.APPROVED:
-        plan.approved_at = now
-        notify_space_members(
-            session,
-            space_id=plan.space_id,
-            actor_id=user_id,
-            notification_type="plan_approved",
-            title=message("message.planApprovedTitle"),
-            body=message("message.partnerApprovedYourPlan"),
-            data={
-                "plan_id": str(plan.id),
-                "item_id": str(plan.item_id),
-                "space_id": str(plan.space_id),
-            },
-        )
-    elif target == PlanStatus.REJECTED:
-        plan.cancelled_at = now
-        other_active = session.scalar(
-            select(Plan.id).where(
-                Plan.item_id == plan.item_id,
-                Plan.id != plan.id,
-                Plan.status.in_([PlanStatus.PROPOSED, PlanStatus.APPROVED]),
-            )
-        )
-        if other_active is None and item.status == ItemStatus.PLANNED:
-            item.status = ItemStatus.NEW
-        notify_space_members(
-            session,
-            space_id=plan.space_id,
-            actor_id=user_id,
-            notification_type="plan_rejected",
-            title=message("message.planRejectedTitle"),
-            body=message("message.partnerRejectedYourPlan"),
-            data={
-                "plan_id": str(plan.id),
-                "item_id": str(plan.item_id),
-                "space_id": str(plan.space_id),
-            },
-        )
-    elif target == PlanStatus.CANCELLED:
+    if target == PlanStatus.CANCELLED:
         plan.cancelled_at = now
         other_active = session.scalar(
             select(Plan.id).where(

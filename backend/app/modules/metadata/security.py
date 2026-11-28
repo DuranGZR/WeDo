@@ -52,5 +52,16 @@ def validate_and_resolve_url(url: str) -> tuple[str, int, str]:
     return parsed.hostname, port, addresses[0]
 
 
+def format_resolve_entry(hostname: str, port: int, address: str) -> str:
+    """Format a CURLOPT_RESOLVE entry, bracketing IPv6 addresses for libcurl."""
+    formatted_ip = address
+    try:
+        if ipaddress.ip_address(address).version == 6:
+            formatted_ip = f"[{address}]"
+    except ValueError:
+        pass
+    return f"{hostname}:{port}:{formatted_ip}"
+
+
 def validate_url(url: str) -> None:
     validate_and_resolve_url(url)

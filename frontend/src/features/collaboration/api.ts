@@ -181,7 +181,7 @@ export const collaborationApi = {
   plan: (id: string) => authenticatedApiClient<Plan>(`/api/v1/plans/${id}`),
   updatePlan: (id: string, body: Record<string, unknown>) =>
     authenticatedApiClient<Plan>(`/api/v1/plans/${id}`, { method: 'PATCH', body }),
-  planAction: (id: string, action: 'approve' | 'reject' | 'cancel' | 'complete') =>
+  planAction: (id: string, action: 'cancel' | 'complete') =>
     authenticatedApiClient<Plan>(`/api/v1/plans/${id}/${action}`, { method: 'POST' }),
   notifications: () => allPages<Notification>('/api/v1/notifications'),
   unreadCount: () =>

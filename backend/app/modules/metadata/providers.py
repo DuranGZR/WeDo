@@ -17,9 +17,9 @@ def _provider_endpoint(url: str) -> str | None:
     host = (urlparse(url).hostname or "").lower()
     encoded_url = quote(url, safe="")
 
-    if host == "youtu.be" or host.endswith("youtube.com"):
+    if host == "youtu.be" or host == "youtube.com" or host.endswith(".youtube.com"):
         return f"https://www.youtube.com/oembed?url={encoded_url}&format=json"
-    if host.endswith("tiktok.com"):
+    if host == "tiktok.com" or host.endswith(".tiktok.com"):
         return f"https://www.tiktok.com/oembed?url={encoded_url}"
     return None
 

@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
     trusted_proxies: list[str] = ["127.0.0.1", "::1"]
     trust_proxy_headers: bool = False
+    trust_cloudflare_headers: bool = False
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
