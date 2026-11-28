@@ -22,7 +22,7 @@ const config: ExpoConfig = {
   name: 'WeDo',
   slug: 'wedo',
   owner: 'durangzr',
-  version: '1.0.0',
+  version: '1.1.0',
   icon: './assets/app-icon.png',
   orientation: 'portrait',
   scheme: 'wedo',
@@ -83,7 +83,7 @@ const config: ExpoConfig = {
   ios: {
     supportsTablet: false,
     bundleIdentifier: 'com.durangezer.wedo',
-    buildNumber: '14',
+    buildNumber: '15',
     usesAppleSignIn: true,
     infoPlist: {
       CFBundleDevelopmentRegion: 'en',
