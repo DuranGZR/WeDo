@@ -764,5 +764,9 @@
   "plans.deviceCalendarOption": "Device Calendar",
   "items.chatToday": "Today",
   "items.chatYesterday": "Yesterday",
-  "items.commentActionsHint": "Tap your message to edit"
+  "items.commentActionsHint": "Tap your message to edit",
+  "notifications.channelActivity": "Space Activity",
+  "notifications.channelChat": "Comments & Chat",
+  "notifications.channelPlans": "Shared Plans",
+  "notifications.channelReminders": "Plan Reminders"
 }

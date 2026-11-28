@@ -46,6 +46,8 @@ const config: ExpoConfig = {
       {
         icon: './assets/notification-icon.png',
         color: '#9E7F60',
+        defaultChannel: 'wedo-activity',
+        sounds: ['./assets/sounds/wedo_chime.wav', './assets/sounds/wedo_plan.wav'],
       },
     ],
     'expo-sqlite',

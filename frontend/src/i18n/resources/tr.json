@@ -764,5 +764,9 @@
   "plans.deviceCalendarOption": "Cihaz Takvimi",
   "items.chatToday": "Bugün",
   "items.chatYesterday": "Dün",
-  "items.commentActionsHint": "Düzenlemek için mesajına dokun"
+  "items.commentActionsHint": "Düzenlemek için mesajına dokun",
+  "notifications.channelActivity": "Genel Etkinlikler",
+  "notifications.channelChat": "Yorumlar ve Sohbet",
+  "notifications.channelPlans": "Ortak Planlar",
+  "notifications.channelReminders": "Plan Hatırlatıcıları"
 }

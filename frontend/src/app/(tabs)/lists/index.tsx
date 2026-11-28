@@ -3,7 +3,7 @@ import { formatRelativeTime, t } from '@/i18n';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -154,11 +154,23 @@ export default function ListsScreen() {
   const spaces = useSpaces();
   const selectedSpaceId = useSpaceStore((state) => state.selectedSpaceId);
   const setSelectedSpaceId = useSpaceStore((state) => state.setSelectedSpaceId);
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const [spaceSheetOpen, setSpaceSheetOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeSection, setActiveSection] = useState<'lists' | 'plans'>('lists');
+  const [seenSectionParam, setSeenSectionParam] = useState<string | undefined>(section);
+  const [activeSection, setActiveSection] = useState<'lists' | 'plans'>(() =>
+    section === 'plans' ? 'plans' : 'lists',
+  );
   const [isReordering, setIsReordering] = useState(false);
   const [reorderingPending, setReorderingPending] = useState(false);
+
+  if (section !== seenSectionParam) {
+    setSeenSectionParam(section);
+    if (section === 'plans') {
+      setActiveSection('plans');
+      setIsReordering(false);
+    }
+  }
   const [editingPlanTarget, setEditingPlanTarget] = useState<{
     plan: Plan;
     item: Item;

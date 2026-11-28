@@ -24,7 +24,7 @@ import {
 import { colors, radius, shadows, spacing } from '@/design-system';
 import { collaborationApi } from '@/features/collaboration/api';
 import { useNotifications } from '@/features/collaboration/hooks';
-import { handleNotificationData } from '@/features/notifications/navigation';
+import { consumeNotificationTap } from '@/features/notifications/navigation';
 import { haptic } from '@/lib/haptics';
 
 const { width } = Dimensions.get('window');
@@ -161,16 +161,14 @@ export default function NotificationsScreen() {
               <Card style={[styles.card, isUnread ? styles.unreadCard : styles.readCard]}>
                 <SpringPressable
                   onPress={() => {
-                    if (isUnread)
-                      void collaborationApi.readNotification(notification.id).then(() => {
-                        void client.invalidateQueries({
-                          queryKey: queryKeys.unreadCount,
-                        });
-                        return client.invalidateQueries({
-                          queryKey: ['notifications'],
-                        });
-                      });
-                    handleNotificationData(notification.data);
+                    consumeNotificationTap(
+                      {
+                        ...notification.data,
+                        type: notification.type,
+                        notification_id: isUnread ? notification.id : undefined,
+                      },
+                      client,
+                    );
                   }}
                   pressScale={0.975}
                   haptic="light"
