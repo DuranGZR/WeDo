@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.core.localization import current_language, message
@@ -29,8 +29,9 @@ def request_account_deletion(data: DeletionRequest) -> dict[str, str]:
 @legal_router.get("/legal/terms", response_class=HTMLResponse)
 @legal_router.get("/legal/delete-account", response_class=HTMLResponse)
 @legal_router.get("/legal/account-deletion", response_class=HTMLResponse)
-def get_legal_page() -> HTMLResponse:
-    return HTMLResponse(content=render_legal_page())
+def get_legal_page(request: Request) -> HTMLResponse:
+    nonce = getattr(request.state, "csp_nonce", None)
+    return HTMLResponse(content=render_legal_page(csp_nonce=nonce))
 
 
 @legal_router.get("/privacy")

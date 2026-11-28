@@ -221,34 +221,42 @@ def test_errors_include_common_request_id_envelope(auth_client: TestClient) -> N
     assert response.json()["error"]["request_id"] == "contract-request-1"
 
 
-def test_rate_limit_extracts_proxy_ip() -> None:
+def test_rate_limit_extracts_proxy_ip(monkeypatch) -> None:
+    from app.core.config import settings
     from app.core.rate_limit import extract_client_ip
     from starlette.requests import Request
 
+    # Without Cloudflare opt-in, spoofed CF-Connecting-IP and leftmost XFF entries
+    # must be ignored even behind private Railway/reverse-proxy hops.
+    monkeypatch.setattr(settings, "trust_cloudflare_headers", False)
+    monkeypatch.setattr(settings, "trust_proxy_headers", False)
     scope = {
         "type": "http",
         "method": "GET",
         "path": "/",
         "headers": [
             (b"cf-connecting-ip", b"203.0.113.195"),
-            (b"x-forwarded-for", b"198.51.100.1, 10.0.0.1"),
+            (b"x-real-ip", b"203.0.113.200"),
+            (b"x-forwarded-for", b"1.1.1.1, 198.51.100.55, 10.0.0.1"),
         ],
         "client": ("10.0.0.1", 12345),
     }
     req = Request(scope)
-    assert extract_client_ip(req) == "203.0.113.195"
+    assert extract_client_ip(req) == "198.51.100.55"
 
-    scope_x_forwarded = {
+    # Without XFF and trust_proxy_headers=False, untrusted X-Real-IP is ignored.
+    scope_real_ip = {
         "type": "http",
         "method": "GET",
         "path": "/",
-        "headers": [
-            (b"x-forwarded-for", b"198.51.100.55, 10.0.0.1"),
-        ],
+        "headers": [(b"x-real-ip", b"203.0.113.200")],
         "client": ("10.0.0.1", 12345),
     }
-    req2 = Request(scope_x_forwarded)
-    assert extract_client_ip(req2) == "198.51.100.55"
+    assert extract_client_ip(Request(scope_real_ip)) == "10.0.0.1"
+
+    # When Cloudflare proxy is explicitly enabled, CF-Connecting-IP takes precedence.
+    monkeypatch.setattr(settings, "trust_cloudflare_headers", True)
+    assert extract_client_ip(req) == "203.0.113.195"
 
 
 def test_production_settings_validation_enforces_safety() -> None:
@@ -326,3 +334,175 @@ def test_rate_limit_middleware_cleans_stale_buckets() -> None:
 
     middleware._cleanup_stale_buckets(now=200.0)
     assert "old-ip" not in middleware.requests
+
+
+def test_former_or_blocked_member_cannot_edit_or_delete_own_comment(
+    auth_client: TestClient,
+) -> None:
+    owner = _signup(auth_client, "comment-owner@example.com")
+    owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
+    guest = _signup(auth_client, "comment-guest@example.com")
+    guest_headers = {"Authorization": f"Bearer {guest['access_token']}"}
+
+    space = auth_client.post(
+        "/api/v1/spaces",
+        headers=owner_headers,
+        json={"name": "Comment Security Space", "type": "group"},
+    ).json()
+    invite = auth_client.post(
+        f"/api/v1/spaces/{space['id']}/invitations",
+        headers=owner_headers,
+        json={},
+    ).json()
+    token = invite["invite_url"].rsplit("/", 1)[-1]
+    assert (
+        auth_client.post(
+            f"/api/v1/invitations/token/{token}/accept", headers=guest_headers
+        ).status_code
+        == 200
+    )
+    shared_list = auth_client.post(
+        f"/api/v1/spaces/{space['id']}/lists",
+        headers=owner_headers,
+        json={"name": "Liste"},
+    ).json()
+    item = auth_client.post(
+        "/api/v1/items",
+        headers=owner_headers,
+        json={
+            "space_id": space["id"],
+            "list_id": shared_list["id"],
+            "original_url": "https://example.com/comment-sec",
+        },
+    ).json()
+
+    # Whitespace-only comments must be rejected.
+    blank = auth_client.post(
+        f"/api/v1/items/{item['id']}/comments",
+        headers=guest_headers,
+        json={"body": "   \t\n  "},
+    )
+    assert blank.status_code == 422
+
+    comment = auth_client.post(
+        f"/api/v1/items/{item['id']}/comments",
+        headers=guest_headers,
+        json={"body": "Harika mekan"},
+    )
+    assert comment.status_code == 201
+    comment_id = comment.json()["id"]
+
+    # Owner blocks guest, removing them from the space.
+    assert (
+        auth_client.put(
+            f"/api/v1/safety/blocks/{guest['user']['id']}",
+            headers=owner_headers,
+        ).status_code
+        == 204
+    )
+
+    assert (
+        auth_client.patch(
+            f"/api/v1/comments/{comment_id}",
+            headers=guest_headers,
+            json={"body": "Degistirilmis"},
+        ).status_code
+        == 403
+    )
+    assert (
+        auth_client.delete(
+            f"/api/v1/comments/{comment_id}",
+            headers=guest_headers,
+        ).status_code
+        == 403
+    )
+
+
+def test_removed_plan_approval_routes_return_404(auth_client: TestClient) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    owner = _signup(auth_client, "plan-sec@example.com")
+    headers = {"Authorization": f"Bearer {owner['access_token']}"}
+    space = auth_client.post(
+        "/api/v1/spaces",
+        headers=headers,
+        json={"name": "Plan Sec Space", "type": "personal"},
+    ).json()
+    shared_list = auth_client.post(
+        f"/api/v1/spaces/{space['id']}/lists",
+        headers=headers,
+        json={"name": "Liste"},
+    ).json()
+    item = auth_client.post(
+        "/api/v1/items",
+        headers=headers,
+        json={
+            "space_id": space["id"],
+            "list_id": shared_list["id"],
+            "original_url": "https://example.com/plan-sec",
+        },
+    ).json()
+    plan = auth_client.post(
+        "/api/v1/plans",
+        headers=headers,
+        json={
+            "space_id": space["id"],
+            "item_id": item["id"],
+            "scheduled_at": (datetime.now(UTC) + timedelta(days=1)).isoformat(),
+        },
+    ).json()
+
+    assert (
+        auth_client.post(
+            f"/api/v1/plans/{plan['id']}/approve", headers=headers
+        ).status_code
+        == 404
+    )
+    assert (
+        auth_client.post(
+            f"/api/v1/plans/{plan['id']}/reject", headers=headers
+        ).status_code
+        == 404
+    )
+
+
+def test_security_headers_csp_nonces_and_request_id_sanitization(
+    auth_client: TestClient, monkeypatch
+) -> None:
+    import re
+    from uuid import UUID
+
+    from app.core.config import settings
+
+    health = auth_client.get(
+        "/health",
+        headers={"X-Request-ID": "bad request id with spaces"},
+    )
+    assert health.status_code == 200
+    assert health.headers["X-Content-Type-Options"] == "nosniff"
+    assert health.headers["X-Frame-Options"] == "DENY"
+    assert health.headers["Referrer-Policy"] == "no-referrer"
+    assert (
+        health.headers["Permissions-Policy"]
+        == "camera=(), microphone=(), geolocation=()"
+    )
+    assert "frame-ancestors 'none'" in health.headers["Content-Security-Policy"]
+    # Invalid request ID was replaced with a freshly generated UUID.
+    UUID(health.headers["X-Request-ID"])
+
+    legal = auth_client.get("/legal")
+    assert legal.status_code == 200
+    csp = legal.headers["Content-Security-Policy"]
+    match = re.search(r"script-src 'nonce-([^']+)'", csp)
+    assert match is not None
+    nonce = match.group(1)
+    assert f'<script nonce="{nonce}">' in legal.text
+    assert f'<style nonce="{nonce}">' in legal.text
+    assert "onsubmit=" not in legal.text
+
+    monkeypatch.setattr(settings, "environment", "production")
+    prod_health = auth_client.get("/health")
+    assert (
+        prod_health.headers["Strict-Transport-Security"]
+        == "max-age=31536000; includeSubDomains"
+    )

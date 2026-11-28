@@ -66,20 +66,6 @@ def _change(
     return change_status(session, plan_id, current_user.id, target)
 
 
-@router.post("/plans/{plan_id}/approve", response_model=PlanResponse)
-def approve_plan(
-    plan_id: UUID, session: SessionDep, current_user: CurrentUserDep
-) -> PlanResponse:
-    return _change(plan_id, PlanStatus.APPROVED, session, current_user)
-
-
-@router.post("/plans/{plan_id}/reject", response_model=PlanResponse)
-def reject_plan(
-    plan_id: UUID, session: SessionDep, current_user: CurrentUserDep
-) -> PlanResponse:
-    return _change(plan_id, PlanStatus.REJECTED, session, current_user)
-
-
 @router.post("/plans/{plan_id}/cancel", response_model=PlanResponse)
 def cancel_plan(
     plan_id: UUID, session: SessionDep, current_user: CurrentUserDep

@@ -9,22 +9,44 @@ from app.core.config import settings
 from app.core.localization import message
 
 
-def _is_valid_ip(address: str) -> bool:
+def _parse_valid_ip(address: str | None) -> str | None:
+    if not address:
+        return None
+    candidate = address.strip()
+    if not candidate:
+        return None
     try:
-        ipaddress.ip_address(address)
+        ipaddress.ip_address(candidate)
+        return candidate
+    except ValueError:
+        return None
+
+
+_INTERNAL_PROXY_NETWORKS = (
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("100.64.0.0/10"),
+    ipaddress.ip_network("169.254.0.0/16"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("fc00::/7"),
+    ipaddress.ip_network("fe80::/10"),
+)
+
+
+def _is_private_or_trusted_ip(host: str) -> bool:
+    if host in settings.trusted_proxies:
         return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return any(ip in network for network in _INTERNAL_PROXY_NETWORKS)
     except ValueError:
         return False
 
 
 def _is_trusted_proxy_connection(host: str) -> bool:
-    if settings.trust_proxy_headers or host in settings.trusted_proxies:
-        return True
-    try:
-        ip = ipaddress.ip_address(host)
-        return ip.is_private or ip.is_loopback
-    except ValueError:
-        return False
+    return settings.trust_proxy_headers or _is_private_or_trusted_ip(host)
 
 
 def extract_client_ip(request: Request) -> str:
@@ -32,19 +54,30 @@ def extract_client_ip(request: Request) -> str:
 
     # Inspect forwarded headers only from a trusted proxy or private gateway.
     if _is_trusted_proxy_connection(direct_ip):
-        cf_connecting_ip = request.headers.get("cf-connecting-ip")
-        if cf_connecting_ip and _is_valid_ip(cf_connecting_ip.strip()):
-            return cf_connecting_ip.strip()
-
-        x_real_ip = request.headers.get("x-real-ip")
-        if x_real_ip and _is_valid_ip(x_real_ip.strip()):
-            return x_real_ip.strip()
+        if settings.trust_cloudflare_headers:
+            cf_ip = _parse_valid_ip(request.headers.get("cf-connecting-ip"))
+            if cf_ip:
+                return cf_ip
 
         x_forwarded_for = request.headers.get("x-forwarded-for")
         if x_forwarded_for:
-            candidate = x_forwarded_for.split(",")[0].strip()
-            if _is_valid_ip(candidate):
-                return candidate
+            candidates = [
+                valid
+                for raw in x_forwarded_for.split(",")
+                if (valid := _parse_valid_ip(raw)) is not None
+            ]
+            if candidates:
+                # Walk right-to-left so client-spoofed leftmost entries are ignored
+                # while internal/trusted proxy hops at the right edge are skipped.
+                for candidate in reversed(candidates):
+                    if not _is_private_or_trusted_ip(candidate):
+                        return candidate
+                return candidates[-1]
+
+        if settings.trust_proxy_headers:
+            x_real_ip = _parse_valid_ip(request.headers.get("x-real-ip"))
+            if x_real_ip:
+                return x_real_ip
 
     return direct_ip
 

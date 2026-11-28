@@ -250,10 +250,10 @@ Authenticated endpoints use `Authorization: Bearer <access_token>` (`15`-minute 
 
 ## Quality Gates & Project Layout
 
-GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) and [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) verify formatting, linting, static types, localization parity, and all `271` automated tests (`168` backend + `103` frontend):
+GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) and [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) verify formatting, linting, static types, localization parity, and all `276` automated tests (`173` backend + `103` frontend):
 
 ```bash
-# Backend format, lint & test suite (168 pytest tests)
+# Backend format, lint & test suite (173 pytest tests)
 cd backend
 uv sync --dev --locked
 uv run ruff format --check app tests
@@ -289,7 +289,7 @@ WeDo/
 │   │   ├── main.py               # ASGI entry point
 │   │   └── worker.py             # 60s background worker (Apple revocations, reminders & push delivery)
 │   ├── migrations/               # 18 Alembic schema migrations (0001..0018)
-│   ├── tests/                    # 166 isolated pytest tests (auth, SSRF, previews, plans, comments, safety)
+│   ├── tests/                    # 173 isolated pytest tests (auth, SSRF, previews, plans, comments, safety)
 │   ├── compose.yml               # Local API + Worker + PostgreSQL 17 stack
 │   └── pyproject.toml            # Python 3.13 + Ruff + Pytest configuration
 ├── frontend/

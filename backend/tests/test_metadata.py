@@ -226,6 +226,90 @@ def test_fetcher_pins_dns_to_prevent_rebinding(monkeypatch: pytest.MonkeyPatch) 
     assert pinned_resolves == [["example.com:443:93.184.216.34"]]
 
 
+def test_fetcher_aborts_oversized_streaming_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import socket
+
+    from app.modules.metadata.fetcher import MAX_RESPONSE_BYTES, MetadataFetcher
+
+    fetcher = MetadataFetcher()
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, *a, **kw: [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port or 443))
+        ],
+    )
+
+    class OversizedStreamResponse:
+        status_code = 200
+        headers = {}
+        url = "https://example.com/huge"
+        closed = False
+
+        def iter_content(self):
+            yield b"a" * (MAX_RESPONSE_BYTES // 2 + 1)
+            yield b"b" * (MAX_RESPONSE_BYTES // 2 + 1)
+            raise AssertionError("Stream continued past MAX_RESPONSE_BYTES")
+
+        def close(self):
+            self.closed = True
+
+    stream = OversizedStreamResponse()
+    monkeypatch.setattr(fetcher.session, "get", lambda *args, **kwargs: stream)
+
+    with pytest.raises(MetadataError, match="izin verilen limiti aşıyor"):
+        fetcher._request("https://example.com/huge")
+    assert stream.closed is True
+
+
+def test_fetcher_brackets_ipv6_in_curl_resolve(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import socket
+
+    from app.modules.metadata.fetcher import MetadataFetcher
+    from curl_cffi import CurlOpt
+
+    fetcher = MetadataFetcher()
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, *a, **kw: [
+            (
+                socket.AF_INET6,
+                socket.SOCK_STREAM,
+                6,
+                "",
+                ("2001:4860:4860::8888", port or 443, 0, 0),
+            )
+        ],
+    )
+
+    pinned_resolves: list[object] = []
+    if hasattr(fetcher.session, "curl") and fetcher.session.curl:
+        original_setopt = fetcher.session.curl.setopt
+
+        def tracking_setopt(option, value):
+            if option == CurlOpt.RESOLVE:
+                pinned_resolves.append(value)
+            return original_setopt(option, value)
+
+        monkeypatch.setattr(fetcher.session.curl, "setopt", tracking_setopt)
+
+    class FakeResponse:
+        status_code = 200
+        content = b"<html><head><title>IPv6</title></head></html>"
+        text = "<html><head><title>IPv6</title></head></html>"
+
+    monkeypatch.setattr(fetcher.session, "get", lambda *args, **kwargs: FakeResponse())
+
+    resp = fetcher._request("https://example.com/ipv6")
+    assert resp.status_code == 200
+    assert pinned_resolves == [["example.com:443:[2001:4860:4860::8888]"]]
+
+
 def test_is_expiring_cdn_detects_instagram_and_signed_urls() -> None:
     from app.modules.metadata.service import is_expiring_cdn
 

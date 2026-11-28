@@ -246,10 +246,10 @@ Kimlik doğrulama gerektiren uç noktalar `Authorization: Bearer <access_token>`
 
 ## Kalite Kapıları ve Proje Yapısı
 
-GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) ve [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) tüm `271` otomatik testi (`168` backend + `103` frontend), statik tip kontrollerini ve çeviri bütünlüğünü doğrular:
+GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) ve [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) tüm `276` otomatik testi (`173` backend + `103` frontend), statik tip kontrollerini ve çeviri bütünlüğünü doğrular:
 
 ```bash
-# Backend format, lint ve test paketi (168 pytest testi)
+# Backend format, lint ve test paketi (173 pytest testi)
 cd backend
 uv sync --dev --locked
 uv run ruff format --check app tests
@@ -285,7 +285,7 @@ WeDo/
 │   │   ├── main.py               # ASGI giriş noktası
 │   │   └── worker.py             # 60 sn döngülü worker (hatırlatıcılar, Apple iptalleri + push)
 │   ├── migrations/               # 18 Alembic veritabanı migration dosyası (0001..0018)
-│   ├── tests/                    # 166 izole pytest testi
+│   ├── tests/                    # 173 izole pytest testi
 │   ├── compose.yml               # Yerel API + Worker + PostgreSQL 17 yığını
 │   └── pyproject.toml            # Python 3.13 + Ruff + Pytest ayarları
 ├── frontend/

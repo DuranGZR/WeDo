@@ -2,7 +2,7 @@ import html
 import json
 from urllib.parse import quote
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from app.api.dependencies import SessionDep
@@ -14,7 +14,11 @@ web_router = APIRouter()
 
 
 @web_router.get("/invite/{token}", response_class=HTMLResponse)
-def invite_web_landing(token: str, session: SessionDep) -> HTMLResponse:
+def invite_web_landing(
+    token: str, session: SessionDep, request: Request
+) -> HTMLResponse:
+    csp_nonce = getattr(request.state, "csp_nonce", None)
+    nonce_attr = f' nonce="{html.escape(csp_nonce)}"' if csp_nonce else ""
     deep_link = f"{settings.mobile_scheme}://invite/{quote(token, safe='')}"
     download_button = (
         f'<a href="{html.escape(str(settings.app_store_url))}" '
@@ -45,7 +49,7 @@ def invite_web_landing(token: str, session: SessionDep) -> HTMLResponse:
         </div>
         """
         auto_redirect = f"""
-        <script>
+        <script{nonce_attr}>
             if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {{
                 window.location.href = {json.dumps(deep_link)};
             }}
@@ -73,7 +77,7 @@ def invite_web_landing(token: str, session: SessionDep) -> HTMLResponse:
     <meta property="og:description"
           content="{message("invite.metaDescription", name=inviter_name)}" />
     <meta property="og:type" content="website" />
-    <style>
+    <style{nonce_attr}>
         * {{ margin: 0; padding: 0; box-sizing: border-box; }}
         body {{
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",

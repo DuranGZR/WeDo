@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title> {{web.wedoLegalInformationPrivacyPolicy}} </title>
-<style>
+<style nonce="__CSP_NONCE__">
     :root {
       --bg: #F7F6F2;
       --card-bg: #FFFFFF;
@@ -195,7 +195,7 @@
 <li> {{web.devicePushNotificationTokensAreDeletedFromOur}} </li>
 <li> {{web.contentRemainingInSharedSpacesIsAttributedTo}} </li>
 </ul>
-<form id="deletionForm" onsubmit="handleDeletion(event)">
+<form id="deletionForm">
 <div class="form-group">
 <label for="email"> {{web.yourRegisteredWedoEmailAddress}} </label>
 <input autocomplete="email" id="email" maxlength="254" name="email" placeholder="{{web.youExampleCom}}" required="" type="email"/>
@@ -213,7 +213,7 @@
 <footer> {{web.2026WedoAllRightsReserved}} <a href="mailto:contact@durangezer.com">contact@durangezer.com</a>
 </footer>
 </div>
-<script>
+<script nonce="__CSP_NONCE__">
   async function handleDeletion(e) {
     e.preventDefault();
     var form = e.currentTarget;
@@ -249,6 +249,7 @@
       button.disabled = false;
     }
   }
+  document.getElementById('deletionForm').addEventListener('submit', handleDeletion);
 </script>
 </body>
 </html>

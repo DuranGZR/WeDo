@@ -17,6 +17,7 @@ from app.modules.notifications.service import (
     short_preview,
 )
 from app.modules.safety.policy import check_content
+from app.modules.spaces.permissions import get_space_member
 
 
 def create_comment(
@@ -66,31 +67,37 @@ def list_comments(session: Session, item_id: UUID) -> list[CommentResponse]:
     ]
 
 
+def _owned_comment(
+    session: Session, comment_id: UUID, user_id: UUID, forbidden_key: str
+) -> Comment:
+    comment = comment_repository.get_by_id(session, comment_id)
+    if comment is None:
+        raise HTTPException(status_code=404, detail=message("message.commentNotFound"))
+    item = get_item(session, comment.item_id)
+    get_space_member(session, item.space_id, user_id)
+    if comment.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=message(forbidden_key),
+        )
+    return comment
+
+
 def update_comment(
     session: Session, comment_id: UUID, user_id: UUID, data: CommentUpdate
 ) -> CommentResponse:
     check_content(data.body)
-    comment = comment_repository.get_by_id(session, comment_id)
-    if comment is None:
-        raise HTTPException(status_code=404, detail=message("message.commentNotFound"))
-    if comment.user_id != user_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=message("message.youCanTEditThisComment"),
-        )
+    comment = _owned_comment(
+        session, comment_id, user_id, "message.youCanTEditThisComment"
+    )
     comment.body = data.body.strip()
     session.commit()
     return CommentResponse.model_validate(comment, from_attributes=True)
 
 
 def delete_comment(session: Session, comment_id: UUID, user_id: UUID) -> None:
-    comment = comment_repository.get_by_id(session, comment_id)
-    if comment is None:
-        raise HTTPException(status_code=404, detail=message("message.commentNotFound"))
-    if comment.user_id != user_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=message("message.youCanTDeleteThisComment"),
-        )
+    comment = _owned_comment(
+        session, comment_id, user_id, "message.youCanTDeleteThisComment"
+    )
     comment.deleted_at = datetime.now(UTC)
     session.commit()
