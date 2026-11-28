@@ -119,7 +119,7 @@ def test_item_creation_creates_member_notification(auth_client: TestClient) -> N
     )
     assert auth_client.get(
         "/api/v1/notifications/unread-count", headers=guest_headers
-    ).json() == {"count": 1}
+    ).json() == {"count": 2}
 
 
 def test_user_avatar_url_endpoint_is_not_exposed(auth_client: TestClient) -> None:

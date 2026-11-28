@@ -31,8 +31,10 @@ from sqlalchemy.pool import StaticPool
 def isolate_background_database(monkeypatch):
     # Lifespan must never contact the developer's configured DB during tests.
     from app.modules.auth import apple_jobs
+    from app.modules.notifications import worker as notification_worker
 
     monkeypatch.setattr(apple_jobs, "run_revocation_cycle", lambda: 0)
+    monkeypatch.setattr(notification_worker, "run_notification_cycle", lambda: (0, 0))
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -13,6 +13,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
@@ -74,7 +75,11 @@ export default function ItemDetailScreen() {
   const reducedMotion = useReducedMotion();
   const client = useQueryClient();
   const { showToast } = useToast();
-  const { itemId } = useLocalSearchParams<{ itemId: string }>();
+  const { itemId, focus } = useLocalSearchParams<{ itemId: string; focus?: string }>();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const contentOffsetY = useRef(0);
+  const commentsOffsetY = useRef<number | null>(null);
+  const focusedTargetRef = useRef<string | null>(null);
   const item = useItem(itemId);
   const [isMoveOpen, setIsMoveOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -91,6 +96,21 @@ export default function ItemDetailScreen() {
   const update = useUpdateItem(itemId);
   const move = useMoveItem(itemId, item.data?.list_id ?? '', item.data?.space_id ?? '');
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
+
+  const scrollToCommentsIfNeeded = useCallback(() => {
+    if (focus !== 'comments' || commentsOffsetY.current === null) return;
+    const key = `${itemId}:${focus}`;
+    if (focusedTargetRef.current === key) return;
+    focusedTargetRef.current = key;
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, contentOffsetY.current + commentsOffsetY.current - 16),
+      animated: true,
+    });
+  }, [focus, itemId]);
+
+  useEffect(() => {
+    scrollToCommentsIfNeeded();
+  }, [scrollToCommentsIfNeeded]);
 
   if (item.isLoading) {
     return (
@@ -221,6 +241,7 @@ export default function ItemDetailScreen() {
   return (
     <Screen
       scroll
+      scrollRef={scrollRef}
       automaticallyAdjustKeyboardInsets
       refreshing={refreshing}
       onRefresh={() => void handleRefresh()}
@@ -249,7 +270,13 @@ export default function ItemDetailScreen() {
         }
       />
 
-      <Animated.View entering={FadeIn.duration(220)} style={styles.content}>
+      <Animated.View
+        entering={FadeIn.duration(220)}
+        onLayout={(event) => {
+          contentOffsetY.current = event.nativeEvent.layout.y;
+        }}
+        style={styles.content}
+      >
         <Card variant="elevated" style={styles.previewCard}>
           <SmartImage
             uri={getItemPreviewImage(value)}
@@ -543,7 +570,14 @@ export default function ItemDetailScreen() {
           </Animated.View>
         ) : null}
 
-        <ItemCommentsSection itemId={value.id} spaceId={value.space_id} />
+        <View
+          onLayout={(event) => {
+            commentsOffsetY.current = event.nativeEvent.layout.y;
+            scrollToCommentsIfNeeded();
+          }}
+        >
+          <ItemCommentsSection itemId={value.id} spaceId={value.space_id} />
+        </View>
 
         <SpringPressable
           accessibilityRole="button"

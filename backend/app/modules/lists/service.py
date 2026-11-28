@@ -13,7 +13,13 @@ from app.modules.lists.schemas import (
     ListResponse,
     ListUpdate,
 )
+from app.modules.notifications.service import (
+    actor_display_name,
+    dispatch_pending_pushes,
+    notify_space_members,
+)
 from app.modules.safety.policy import check_content
+from app.modules.spaces.repository import space_repository
 
 
 def normalize_name(name: str) -> str:
@@ -45,7 +51,23 @@ def create_list(
             created_by=user_id,
         ),
     )
+    space = space_repository.get_by_id(session, space_id)
+    space_name = space.name if space else "WeDo"
+    notify_space_members(
+        session,
+        space_id=space_id,
+        actor_id=user_id,
+        notification_type="list_created",
+        title=message("notify.listCreatedTitle", list=item.name),
+        body=message(
+            "notify.listCreatedBody",
+            actor=actor_display_name(session, user_id),
+            space=space_name,
+        ),
+        data={"list_id": str(item.id), "space_id": str(space_id)},
+    )
     session.commit()
+    dispatch_pending_pushes(session)
     return _response(item)
 
 

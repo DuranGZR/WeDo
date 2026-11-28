@@ -1,3 +1,4 @@
+import type { ComponentRef } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -29,6 +30,7 @@ type ScreenProps = (ScrollViewProps | ViewProps) & {
   edges?: Edge[];
   refreshing?: boolean;
   onRefresh?: () => void;
+  scrollRef?: React.RefObject<ComponentRef<typeof ScrollView> | null>;
 };
 
 export function Screen({
@@ -41,6 +43,7 @@ export function Screen({
   edges = ['top', 'bottom'],
   refreshing = false,
   onRefresh,
+  scrollRef,
   ...props
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
@@ -58,6 +61,7 @@ export function Screen({
 
   const content = scroll ? (
     <ScrollView
+      ref={scrollRef}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       refreshControl={

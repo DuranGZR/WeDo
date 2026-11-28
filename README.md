@@ -112,7 +112,7 @@ Great ideas shared between partners and friends rarely live in one place—they 
 2. **Organize & Discuss:** Group links into custom icon-and-color lists, leave comments inline, filter by platform, and mark items done or move them with swipe gestures.
 3. **Schedule & Sync to Calendar:** Pick a date and time cleanly, adjust, complete, or cancel plans directly from Home, Lists → Plans, or Item Details, and tap calendar events to jump right back to the planned item inside WeDo.
 
-*(Production ships with full English and Turkish parity across `766` synchronized localization keys and `974` checked UI call sites.)*
+*(Production ships with full English and Turkish parity across `770` synchronized localization keys and `973` checked UI call sites.)*
 
 ---
 
@@ -138,7 +138,7 @@ WeDo cleanly separates mobile capture and metadata enrichment (**Write Path**) f
 | :--- | :--- | :--- |
 | **Mobile & Web Client** | Expo SDK 58 · React Native 0.88 · React 19.3 · TypeScript 6.0 | Typed Expo Router navigation across iOS, Android, and web with `Zustand` and `TanStack Query` |
 | **Native Capabilities** | `expo-share-intent` · `expo-sqlite` · `expo-calendar` · `expo-haptics` · `expo-image` · `expo-clipboard` | `WeDoShare` iOS Share Extension (App Group), offline outbox, device calendar deep links, haptics, cached previews, and smart clipboard detection |
-| **Localization** | `i18next` · `react-i18next` · `expo-localization` · `LanguageMiddleware` | End-to-end TR/EN parity across `766` mobile keys and backend catalogs with native TR/EN date/month formatting |
+| **Localization** | `i18next` · `react-i18next` · `expo-localization` · `LanguageMiddleware` | End-to-end TR/EN parity across `770` mobile keys and backend catalogs with native TR/EN date/month formatting |
 | **API Core** | FastAPI · Pydantic Settings · SQLAlchemy 2 · Alembic (`18` migrations) | Modular monolith separating `auth`, `users`, `spaces`, `invitations`, `members`, `lists`, `items`, `comments`, `plans`, `activities`, `notifications`, and `safety` |
 | **Metadata & Imaging** | `curl-cffi` · `BeautifulSoup4` · `Pillow` | Browser TLS impersonation, HTML/oEmbed parsing, and `600×600` JPEG thumbnail caching |
 | **Persistence & Worker** | PostgreSQL 17 · Python Background Worker (`app.worker`) | ACID relational state, cached preview binaries, plan reminders, Apple revocation retries, and push dispatch |
@@ -155,7 +155,7 @@ WeDo cleanly separates mobile capture and metadata enrichment (**Write Path**) f
 | **iOS Liquid Glass buttons turning opaque white across `NativeTabs` switches** | Replaced volatile UIKit backdrop sampling on tab header circular buttons (`IconButton`) and `SegmentedControl` with deterministic layered `LinearGradient` + hairline rim overlays over `AmbientBackground` | Preserves the frosted translucent glass look identically on cold launch and after tab switches |
 | **Calendar entries losing context back to saved items** | Stored short clean calendar event titles (`WeDo plan` / `WeDo planı`) paired with Expo Router deep links (`url` field on iOS EventKit + clickable hint URL) pointing to `/item/{itemId}` | Keeps device calendars uncluttered while opening the exact planned item in WeDo in one tap |
 | **Lost shares & jarring view toggles on mobile** | Persisted shares inside an `owner_id`-partitioned `expo-sqlite` outbox with visible `OutboxStatusBanner` retry UI; moved `ListDetail` headers outside keyed `FlatList` and replaced bouncy springs with `ENTER_EASING` | Prevents data loss offline and eliminates full-screen header flicker when switching between Grid and swipe-Row views |
-| **Cross-platform TR/EN localization drift** | Verified `766` translation keys (`974` calls) via `frontend/scripts/check-locales.cjs` plus deterministic Turkish/English month/weekday arrays independent of OS ICU settings | Prevents missing keys and guarantees Turkish month names on Turkish iOS/Android pickers |
+| **Cross-platform TR/EN localization drift** | Verified `770` translation keys (`973` calls) via `frontend/scripts/check-locales.cjs` plus deterministic Turkish/English month/weekday arrays independent of OS ICU settings | Prevents missing keys and guarantees Turkish month names on Turkish iOS/Android pickers |
 
 ---
 
@@ -250,17 +250,17 @@ Authenticated endpoints use `Authorization: Bearer <access_token>` (`15`-minute 
 
 ## Quality Gates & Project Layout
 
-GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) and [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) verify formatting, linting, static types, localization parity, and all `265` automated tests (`166` backend + `99` frontend):
+GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) and [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) verify formatting, linting, static types, localization parity, and all `271` automated tests (`168` backend + `103` frontend):
 
 ```bash
-# Backend format, lint & test suite (166 pytest tests)
+# Backend format, lint & test suite (168 pytest tests)
 cd backend
 uv sync --dev --locked
 uv run ruff format --check app tests
 uv run ruff check .
 uv run pytest
 
-# Frontend format, typecheck, lint, localization parity (766 keys / 974 calls) & Jest suite (22 suites / 99 tests)
+# Frontend format, typecheck, lint, localization parity (770 keys / 973 calls) & Jest suite (23 suites / 103 tests)
 cd frontend
 pnpm install --frozen-lockfile
 pnpm exec prettier --check "jest.setup.ts" "src/**/*.{ts,tsx}" "src/i18n/resources/*.json"
@@ -302,10 +302,10 @@ WeDo/
 │   │   ├── database/             # SQLite client & owner-scoped offline sharing outbox
 │   │   ├── design-system/        # Warm Alabaster tokens, shadows, typography & UI primitives
 │   │   ├── features/             # Domain APIs, PlanSheet, PlanCard, UpcomingPlansSection, QR invite & ShareIntentNavigator
-│   │   ├── i18n/                 # Synchronized EN/TR catalogs (766 keys) & native calendar date formatters
+│   │   ├── i18n/                 # Synchronized EN/TR catalogs (770 keys) & native calendar date formatters
 │   │   ├── lib/                  # Calendar/Maps deep-linking helpers & Expo haptics wrappers
 │   │   ├── store/                # Zustand auth, selected-space & haptic preference state
-│   │   └── __tests__/            # 22 Jest test suites (99 tests)
+│   │   └── __tests__/            # 23 Jest test suites (103 tests)
 │   ├── app.config.ts             # Expo SDK 58 app & native plugin manifest
 │   └── package.json              # RN 0.88.1, React 19.3, TS 6.0 & scripts
 ├── docs/
