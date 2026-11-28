@@ -5,7 +5,7 @@ import { useOptionalToast } from '@/components/feedback/AppToast';
 import { SpringPressable } from '@/components/motion/SpringPressable';
 import { AppText, Card, SmartImage } from '@/components/ui';
 import { getItemFallbackImage, getItemPreviewImage } from '@/components/domain/ItemCard';
-import { colors, shadows, spacing } from '@/design-system';
+import { colors, radius, shadows, spacing } from '@/design-system';
 import type { Plan } from '@/features/collaboration/api';
 import type { Item } from '@/features/items/types';
 import { decodePlanNote } from '@/features/plans/note-meta';
@@ -23,9 +23,9 @@ export type PlanCardAction = 'cancel' | 'complete';
 
 export function formatPlanReminderText(minutes?: number | null): string | null {
   if (!minutes) return null;
-  if (minutes === 15) return t('plans.reminder15');
-  if (minutes === 60) return t('plans.reminder60');
-  if (minutes === 1440) return t('plans.reminder1440');
+  if (minutes === 15) return t('plans.notifyBadge15');
+  if (minutes === 60) return t('plans.notifyBadge60');
+  if (minutes === 1440) return t('plans.notifyBadge1440');
   return null;
 }
 
@@ -142,12 +142,6 @@ export function PlanCard({
 
         <View style={styles.scheduleWrap}>
           <AppText style={styles.scheduleText}>{scheduleLine}</AppText>
-          {reminderText ? (
-            <>
-              <AppText style={styles.metaSeparator}>{' · '}</AppText>
-              <AppText style={styles.reminderText}>{reminderText}</AppText>
-            </>
-          ) : null}
         </View>
 
         <View style={styles.statusLine}>
@@ -159,6 +153,13 @@ export function PlanCard({
             </AppText>
           ) : null}
         </View>
+
+        {variant === 'list' && reminderText ? (
+          <View style={styles.reminderPill}>
+            <Ionicons name="notifications-outline" size={11.5} color="#7A5E42" />
+            <AppText style={styles.reminderText}>{reminderText}</AppText>
+          </View>
+        ) : null}
 
         {location || note ? (
           <AppText numberOfLines={2} style={styles.extraNote}>
@@ -327,16 +328,24 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#6F5A45',
   },
-  metaSeparator: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.tertiaryText,
+  reminderPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    backgroundColor: '#FAF5EE',
+    borderWidth: 1,
+    borderColor: '#E5D5C1',
   },
   reminderText: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    fontWeight: '500',
-    color: colors.secondaryText,
+    fontSize: 11.5,
+    lineHeight: 15,
+    fontWeight: '600',
+    color: '#7A5E42',
   },
   statusLine: {
     flexDirection: 'row',

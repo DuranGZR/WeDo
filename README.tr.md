@@ -246,7 +246,7 @@ Kimlik doğrulama gerektiren uç noktalar `Authorization: Bearer <access_token>`
 
 ## Kalite Kapıları ve Proje Yapısı
 
-GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) ve [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) tüm `276` otomatik testi (`173` backend + `103` frontend), statik tip kontrollerini ve çeviri bütünlüğünü doğrular:
+GitHub Actions ([`backend-quality.yml`](.github/workflows/backend-quality.yml) ve [`frontend-quality.yml`](.github/workflows/frontend-quality.yml)) tüm `277` otomatik testi (`173` backend + `104` frontend), statik tip kontrollerini ve çeviri bütünlüğünü doğrular:
 
 ```bash
 # Backend format, lint ve test paketi (173 pytest testi)
@@ -256,7 +256,7 @@ uv run ruff format --check app tests
 uv run ruff check .
 uv run pytest
 
-# Frontend format, tip kontrolü, lint, çeviri (770 anahtar / 973 çağrı) ve Jest (23 suite / 103 test)
+# Frontend format, tip kontrolü, lint, çeviri (773 anahtar / 975 çağrı) ve Jest (23 suite / 104 test)
 cd frontend
 pnpm install --frozen-lockfile
 pnpm exec prettier --check "jest.setup.ts" "src/**/*.{ts,tsx}" "src/i18n/resources/*.json"
@@ -298,10 +298,10 @@ WeDo/
 │   │   ├── database/             # SQLite istemcisi ve kullanıcıya izole outbox
 │   │   ├── design-system/        # Warm Alabaster token'ları, gölgeler, tipografi ve UI bileşenleri
 │   │   ├── features/             # Domain API'leri, PlanSheet, PlanCard, UpcomingPlansSection, QR davet & paylaşım
-│   │   ├── i18n/                 # Senkronize TR/EN katalogları (770 anahtar) ve yerli tarih biçimleyiciler
+│   │   ├── i18n/                 # Senkronize TR/EN katalogları (773 anahtar) ve yerli tarih biçimleyiciler
 │   │   ├── lib/                  # Takvim/Harita deep-link ve Haptics yardımcıları
 │   │   ├── store/                # Zustand oturum, seçili alan ve haptics tercihi
-│   │   └── __tests__/            # 23 Jest test paketi (103 test)
+│   │   └── __tests__/            # 23 Jest test paketi (104 test)
 │   ├── app.config.ts             # Expo SDK 58 uygulama ve native eklenti manifestosu
 │   └── package.json              # RN 0.88.1, React 19.3, TS 6.0 ve betikler
 ├── docs/
